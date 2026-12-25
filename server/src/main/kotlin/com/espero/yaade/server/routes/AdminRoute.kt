@@ -147,14 +147,62 @@ class AdminRoute(
             )
         }
         when (configName) {
-            ConfigDb.AUTH_CONFIG -> updateAuthConfig(config)
+            ConfigDb.AUTH_CONFIG -> {
+                updateAuthConfig(config)
+                ctx.end().coAwait()
+                // NOTE: login providers are wired into the router at startup, so only
+                // a restart puts a new auth config into effect. The restart also
+                // clears the session store and logs everyone out, which is why no
+                // other config may be routed through here.
+                server.restartServer()
+            }
+
+            ConfigDb.BRANDING_CONFIG -> {
+                updateBrandingConfig(config)
+                ctx.end().coAwait()
+            }
+
             else -> throw ServerError(
                 HttpResponseStatus.BAD_REQUEST.code(),
-                "No config name provided"
+                "Unknown config name: $configName"
             )
         }
-        ctx.end().coAwait()
-        server.restartServer()
+    }
+
+    private fun updateBrandingConfig(config: JsonObject) {
+        val title = config.getString("title") ?: ""
+        val logo = config.getString("logo") ?: ""
+
+        if (title.length > BrandingRoute.MAX_TITLE_LENGTH) {
+            throw ServerError(
+                HttpResponseStatus.BAD_REQUEST.code(),
+                "Title must be at most ${BrandingRoute.MAX_TITLE_LENGTH} characters"
+            )
+        }
+        // An empty logo means "use the built-in one", so only a set value is checked.
+        // This is the write-side twin of the check in BrandingRoute.getAsset: a name
+        // that could escape the assets directory must never reach the database.
+        if (logo.isNotEmpty() && !BrandingRoute.isValidAssetName(logo)) {
+            throw ServerError(
+                HttpResponseStatus.BAD_REQUEST.code(),
+                "Invalid logo file name: $logo"
+            )
+        }
+
+        var updatedConfig = daoManager.configDao.getByName(ConfigDb.BRANDING_CONFIG)
+        if (updatedConfig == null) {
+            val newConfig = ConfigDb.createEmptyBrandingConfig()
+            daoManager.configDao.create(newConfig)
+            updatedConfig = newConfig
+        }
+        // Rebuilt from the known keys rather than stored as sent, so an arbitrary
+        // payload cannot be persisted into the config row.
+        updatedConfig.config = JsonObject()
+            .put("title", title)
+            .put("logo", logo)
+            .encode()
+            .toByteArray()
+        daoManager.configDao.update(updatedConfig)
     }
 
     private suspend fun updateAuthConfig(config: JsonObject) {

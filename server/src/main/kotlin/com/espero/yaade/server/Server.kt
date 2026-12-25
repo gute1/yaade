@@ -59,6 +59,7 @@ class Server(private val port: Int, private val daoManager: DaoManager) : Corout
             val scriptRoute = ScriptRoute(daoManager, vertx)
             val accessTokenRoute = AccessTokenRoute(daoManager)
             val websocketRoute = WebsocketRoute(vertx, daoManager)
+            val brandingRoute = BrandingRoute(daoManager)
 
             val routerBuilder = RouterBuilder.create(vertx, "openapi.yaml").coAwait()
 
@@ -86,6 +87,16 @@ class Server(private val port: Int, private val daoManager: DaoManager) : Corout
 
             routerBuilder.operation("health").coroutineHandler(this, ::health)
             routerBuilder.operation("getLoginProviders").coroutineHandler(this, authHandler)
+
+            // NOTE: unauthenticated on purpose - the login page renders the branding
+            // before a session exists. listAssets is admin-only because it exposes
+            // the contents of a server directory.
+            routerBuilder.operation("getBranding")
+                .publicCoroutineHandler(this, brandingRoute::getBranding)
+            routerBuilder.operation("getAsset")
+                .publicCoroutineHandler(this, brandingRoute::getAsset)
+            routerBuilder.operation("listAssets")
+                .adminCoroutineHandler(this, brandingRoute::listAssets)
 
             routerBuilder.operation("getCurrentUser")
                 .userCoroutineHandler(this, userRoute::getCurrentUser)

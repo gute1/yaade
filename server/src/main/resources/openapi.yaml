@@ -18,6 +18,49 @@ paths:
           description: Success
       operationId: health
       summary: Check if the server is running
+  /api/branding:
+    get:
+      tags:
+        - Branding
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrandingResponse"
+          description: Success
+      operationId: getBranding
+      summary: Get the branding title and logo
+  /api/assets:
+    get:
+      tags:
+        - Branding
+        - Admin
+      responses:
+        "200":
+          content:
+            application/json: { }
+          description: Success
+      operationId: listAssets
+      summary: List the branding images available in the data volume
+  "/api/assets/{name}":
+    get:
+      tags:
+        - Branding
+      parameters:
+        - name: name
+          description: File name of the branding image
+          schema:
+            type: string
+          in: path
+          required: true
+      responses:
+        "200":
+          description: Success
+        "404":
+          description: No such asset
+      operationId: getAsset
+      summary: Get a branding image by file name
   /api/collection:
     get:
       tags:
@@ -961,6 +1004,18 @@ paths:
 
 components:
   schemas:
+    BrandingResponse:
+      required:
+        - title
+        - logo
+      type: object
+      properties:
+        title:
+          description: Custom title, or "" to use the built-in one.
+          type: string
+        logo:
+          description: File name of the custom logo, or "" to use the built-in one.
+          type: string
     HealthResponse:
       required:
         - status

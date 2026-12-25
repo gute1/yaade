@@ -13,6 +13,7 @@ import { UserContext } from '../../context';
 import AccessTokenSettings from './accessTokensSettings/AccessTokenSettings';
 import AccountSettings from './accountSettings';
 import AdminSettings from './adminSettings';
+import BrandingSettings from './brandingSettings';
 import CertificateSettings from './certificateSettings';
 import GeneralSettings from './generalSettings';
 import styles from './Settings.module.css';
@@ -60,6 +61,9 @@ function Settings() {
                 <Tab sx={sx} _selected={selected}>
                   Users
                 </Tab>
+                <Tab sx={sx} _selected={selected}>
+                  Branding
+                </Tab>
                 <Divider my="4" />
               </>
             ) : null}
@@ -95,6 +99,11 @@ function Settings() {
           {isAdmin() ? (
             <TabPanel>
               <UserSettings />
+            </TabPanel>
+          ) : null}
+          {isAdmin() ? (
+            <TabPanel>
+              <BrandingSettings />
             </TabPanel>
           ) : null}
           <TabPanel>

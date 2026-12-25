@@ -18,6 +18,12 @@ val JDBC_PWD = System.getenv("YAADE_JDBC_PASSWORD") ?: ""
 val ADMIN_USERNAME: String = System.getenv("YAADE_ADMIN_USERNAME") ?: ""
 val BASE_PATH: String = System.getenv("YAADE_BASE_PATH") ?: ""
 val FILE_STORAGE_PATH: String = System.getenv("YAADE_FILE_STORAGE_PATH") ?: "./app/data/files"
+
+// NOTE: branding images are looked up here first and fall back to the images
+// bundled into the web root, so an operator can drop a logo into the data volume
+// without rebuilding the image. Sits next to the other ./app/data directories so
+// a single volume mount covers everything that outlives the container.
+val ASSETS_PATH: String = System.getenv("YAADE_ASSETS_PATH") ?: "./app/data/assets"
 val SCRIPT_RUNNER_TIMEOUT: Long = System.getenv("YAADE_SCRIPT_RUNNER_TIMEOUT")?.toLong() ?: 30_000
 val YAADE_SERVER_BODY_LIMIT: Long =
     System.getenv("YAADE_SERVER_BODY_LIMIT")?.toLong() ?: DEFAULT_BODY_LIMIT

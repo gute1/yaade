@@ -8,12 +8,16 @@ import {
   ModalOverlay,
 } from '@chakra-ui/react';
 import { useDisclosure } from '@chakra-ui/react';
+import { useContext } from 'react';
 
+import { BrandingContext } from '../../context';
 import Settings from '../settings';
 import styles from './Header.module.css';
 
 function Header() {
   const { isOpen, onOpen, onClose } = useDisclosure();
+  const { title, logoUrl } = useContext(BrandingContext);
+
   return (
     <Box
       className={styles.container}
@@ -21,9 +25,9 @@ function Header() {
       borderBottom="1px"
       borderColor="rgba(128, 128, 128, 0.35)"
     >
-      <img className={styles.img} src="yaade-icon.png" alt="yaade icon" />
+      <img className={styles.img} src={logoUrl} alt="logo" />
       <Heading as="h1" size="md" ml="2">
-        YAADE
+        {title}
       </Heading>
       <div className={styles.buttons}>
         <IconButton

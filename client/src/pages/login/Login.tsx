@@ -16,7 +16,7 @@ import {
 import { FormEvent, useContext } from 'react';
 import { useEffect, useState } from 'react';
 
-import { UserContext } from '../../context';
+import { BrandingContext, UserContext } from '../../context';
 import User from '../../model/User';
 import { BASE_PATH, cn, errorToast, successToast } from '../../utils';
 import styles from './Login.module.css';
@@ -37,12 +37,17 @@ function Login() {
   const toast = useToast();
   const { colorMode } = useColorMode();
   const { setUser } = useContext(UserContext);
+  const { branding, logoUrl } = useContext(BrandingContext);
   const [state, setState] = useState<State>({
     username: '',
     password: '',
     loading: false,
     loginProviders: [],
   });
+
+  // NOTE: falls back to this page's own "Yaade" rather than the header's "YAADE",
+  // so an install with no custom title looks exactly as it did before.
+  const loginTitle = branding.title || 'Yaade';
 
   useEffect(() => {
     async function tryAutoLogin() {
@@ -108,9 +113,9 @@ function Login() {
     <div className={styles.root}>
       <Box className={styles.container} bg="panelBg">
         <div className={styles.heading}>
-          <img className={styles.yaadeIcon} src="yaade-icon.png" alt="yaade icon" />
+          <img className={styles.yaadeIcon} src={logoUrl} alt="logo" />
           <Heading as="h1" size="lg">
-            Yaade
+            {loginTitle}
           </Heading>
         </div>
         <form onSubmit={handleFormSubmit}>
