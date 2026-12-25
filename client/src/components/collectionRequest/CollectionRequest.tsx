@@ -217,30 +217,34 @@ const CollectionRequest: FunctionComponent<CollectionRequestProps> = ({
                   display: isOpen ? '' : 'none',
                 }}
               >
-                <MenuItem
-                  icon={<EditIcon />}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setState({ ...state, currentModal: 'rename', name: request.name });
-                    onOpen();
-                  }}
-                >
-                  Rename
-                </MenuItem>
-                <MenuItem
-                  icon={<CopyIcon />}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setState({
-                      ...state,
-                      currentModal: 'duplicate',
-                      name: `${request.name} (copy)`,
-                    });
-                    onOpen();
-                  }}
-                >
-                  Duplicate
-                </MenuItem>
+                {!request.isFromGit && (
+                  <MenuItem
+                    icon={<EditIcon />}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setState({ ...state, currentModal: 'rename', name: request.name });
+                      onOpen();
+                    }}
+                  >
+                    Rename
+                  </MenuItem>
+                )}
+                {!request.isFromGit && (
+                  <MenuItem
+                    icon={<CopyIcon />}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setState({
+                        ...state,
+                        currentModal: 'duplicate',
+                        name: `${request.name} (copy)`,
+                      });
+                      onOpen();
+                    }}
+                  >
+                    Duplicate
+                  </MenuItem>
+                )}
                 <MenuItem
                   icon={<LinkIcon />}
                   onClick={(e) => {
@@ -261,16 +265,18 @@ const CollectionRequest: FunctionComponent<CollectionRequestProps> = ({
                 >
                   Copy ID
                 </MenuItem>
-                <MenuItem
-                  icon={<DeleteIcon />}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setState({ ...state, currentModal: 'delete' });
-                    onOpen();
-                  }}
-                >
-                  Delete
-                </MenuItem>
+                {!request.isFromGit && (
+                  <MenuItem
+                    icon={<DeleteIcon />}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setState({ ...state, currentModal: 'delete' });
+                      onOpen();
+                    }}
+                  >
+                    Delete
+                  </MenuItem>
+                )}
               </MenuList>
             </>
           )}

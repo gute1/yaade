@@ -23,6 +23,7 @@ import BodyEditor from '../bodyEditor';
 import OverviewTab from '../collectionPanel/OverviewTab';
 import Editor from '../editor';
 import GenerateCodeTab from '../generateCodeTab';
+import { GitBanner } from '../git';
 import KVEditor from '../kvEditor';
 import UriBar from '../uriBar';
 import styles from './RequestPanel.module.css';
@@ -242,6 +243,9 @@ function RequestPanel({
         />
       </div>
 
+      {currentRequest.data.gitPath && (
+        <GitBanner file={`${currentRequest.data.gitPath}.request.json`} />
+      )}
       <Tabs
         isLazy
         colorScheme="green"

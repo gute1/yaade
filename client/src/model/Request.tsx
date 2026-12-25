@@ -43,6 +43,7 @@ interface RequestData {
   headers?: Array<KVRow>;
   rank?: number;
   params?: Array<KVRow>;
+  gitPath?: string;
 }
 
 interface RestRequestData extends RequestData {
@@ -91,6 +92,7 @@ interface SidebarRequest {
   name: string;
   type: 'REST' | 'WS';
   method?: string;
+  isFromGit?: boolean;
 }
 
 export type {

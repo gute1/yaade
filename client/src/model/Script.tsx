@@ -14,6 +14,7 @@ interface ScriptData {
   enabled?: boolean;
   lastRun?: number;
   results?: ScriptResult[];
+  gitPath?: string;
 }
 
 interface ScriptResult {
@@ -73,6 +74,7 @@ interface SidebarScript {
   id: number;
   collectionId: number;
   name: string;
+  isFromGit?: boolean;
 }
 
 export type {

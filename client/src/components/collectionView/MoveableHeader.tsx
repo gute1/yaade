@@ -1,4 +1,4 @@
-import { AddIcon, CopyIcon, DeleteIcon, LinkIcon } from '@chakra-ui/icons';
+import { AddIcon, CopyIcon, DeleteIcon, DownloadIcon, LinkIcon } from '@chakra-ui/icons';
 import {
   IconButton,
   Input,
@@ -27,6 +27,7 @@ import {
   VscFileCode,
   VscFolder,
   VscFolderOpened,
+  VscSourceControl,
 } from 'react-icons/vsc';
 
 import api from '../../api';
@@ -39,6 +40,7 @@ import { cn, errorToast, successToast } from '../../utils';
 import { parseCurlCommand } from '../../utils/curl';
 import { DragItem, DragTypes } from '../../utils/dnd';
 import BasicModal from '../basicModal';
+import { GitModal } from '../git';
 import GroupsInput from '../groupsInput';
 import styles from './MoveableHeader.module.css';
 import { RequestDragItem } from './MoveableRequest';
@@ -126,6 +128,9 @@ function MoveableHeader({
     selectedImport: 'openapi',
     newScriptName: '',
   });
+  const [isGitOpen, setIsGitOpen] = useState(false);
+  // only a whole connection can be removed, its parts belong to the repository
+  const canDelete = !collection.git || collection.git.isRoot;
   const id = collection.id;
   const ref = useRef<HTMLDivElement>(null);
   const initialRef = useRef(null);
@@ -310,6 +315,7 @@ function MoveableHeader({
 
   const [{ isDragging }, drag] = useDrag({
     type: DragTypes.COLLECTION,
+    canDrag: !collection.git || collection.git.isRoot,
     item: () => {
       return {
         id,
@@ -824,6 +830,12 @@ function MoveableHeader({
         tabIndex={0}
       >
         <span className={styles.name}>{collection.name}</span>
+        {collection.git?.isRoot && (
+          <VscSourceControl
+            title="Synced from git"
+            style={{ marginLeft: '0.4rem', flexShrink: 0, opacity: 0.6 }}
+          />
+        )}
         <span className={styles.actionIcon}>
           <Menu>
             {({ isOpen }) => (
@@ -843,46 +855,54 @@ function MoveableHeader({
                     display: isOpen ? '' : 'none',
                   }}
                 >
-                  <MenuItem
-                    icon={<AddIcon />}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setState({ ...state, currentModal: 'newRestRequest' });
-                      onOpen();
-                    }}
-                  >
-                    New Request
-                  </MenuItem>
-                  <MenuItem
-                    icon={<AddIcon />}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setState({ ...state, currentModal: 'newWebsocketRequest' });
-                      onOpen();
-                    }}
-                  >
-                    New Websocket Request
-                  </MenuItem>
-                  <MenuItem
-                    icon={<VscFolder />}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setState({ ...state, currentModal: 'newCollection' });
-                      onOpen();
-                    }}
-                  >
-                    New Collection
-                  </MenuItem>
-                  <MenuItem
-                    icon={<VscFileCode />}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setState({ ...state, currentModal: 'newScript' });
-                      onOpen();
-                    }}
-                  >
-                    New Job Script
-                  </MenuItem>
+                  {!collection.git && (
+                    <MenuItem
+                      icon={<AddIcon />}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setState({ ...state, currentModal: 'newRestRequest' });
+                        onOpen();
+                      }}
+                    >
+                      New Request
+                    </MenuItem>
+                  )}
+                  {!collection.git && (
+                    <MenuItem
+                      icon={<AddIcon />}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setState({ ...state, currentModal: 'newWebsocketRequest' });
+                        onOpen();
+                      }}
+                    >
+                      New Websocket Request
+                    </MenuItem>
+                  )}
+                  {!collection.git && (
+                    <MenuItem
+                      icon={<VscFolder />}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setState({ ...state, currentModal: 'newCollection' });
+                        onOpen();
+                      }}
+                    >
+                      New Collection
+                    </MenuItem>
+                  )}
+                  {!collection.git && (
+                    <MenuItem
+                      icon={<VscFileCode />}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setState({ ...state, currentModal: 'newScript' });
+                        onOpen();
+                      }}
+                    >
+                      New Job Script
+                    </MenuItem>
+                  )}
                   <MenuItem
                     icon={<LinkIcon />}
                     onClick={(e) => {
@@ -908,17 +928,37 @@ function MoveableHeader({
                   >
                     Duplicate
                   </MenuItem>
-
+                  {(!collection.git || collection.git.isRoot) && (
+                    <MenuItem
+                      icon={<VscSourceControl />}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsGitOpen(true);
+                      }}
+                    >
+                      {collection.git ? 'Git Connection' : 'Connect to Git'}
+                    </MenuItem>
+                  )}
                   <MenuItem
-                    icon={<DeleteIcon />}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setState({ ...state, currentModal: 'delete' });
-                      onOpen();
-                    }}
+                    as="a"
+                    href={api.collectionFilesUrl(collection.id)}
+                    icon={<DownloadIcon />}
+                    onClick={(e: any) => e.stopPropagation()}
                   >
-                    Delete
+                    Export as Files
                   </MenuItem>
+                  {canDelete && (
+                    <MenuItem
+                      icon={<DeleteIcon />}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setState({ ...state, currentModal: 'delete' });
+                        onOpen();
+                      }}
+                    >
+                      Delete
+                    </MenuItem>
+                  )}
                 </MenuList>
               </>
             )}
@@ -926,6 +966,16 @@ function MoveableHeader({
         </span>
       </div>
       {currentModal}
+      {isGitOpen && (
+        <GitModal
+          isOpen
+          onClose={() => setIsGitOpen(false)}
+          dispatchCollections={dispatchCollections}
+          sourceId={collection.git?.sourceId}
+          collectionId={collection.id}
+          collectionName={collection.name}
+        />
+      )}
     </div>
   );
 }

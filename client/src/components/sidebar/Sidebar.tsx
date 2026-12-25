@@ -14,6 +14,7 @@ import {
   useToast,
 } from '@chakra-ui/react';
 import React, { Dispatch, useContext, useRef, useState } from 'react';
+import { VscSourceControl } from 'react-icons/vsc';
 
 import api from '../../api';
 import { UserContext } from '../../context';
@@ -23,6 +24,7 @@ import { cn, errorToast, successToast } from '../../utils';
 import { saveSelectedEnv } from '../../utils/store';
 import BasicModal from '../basicModal';
 import Collections from '../collections';
+import { GitModal } from '../git';
 import GroupsInput from '../groupsInput';
 import styles from './Sidebar.module.css';
 
@@ -83,6 +85,7 @@ function Sidebar({
     basePath: '',
     selectedImport: 'openapi',
   });
+  const [isGitOpen, setIsGitOpen] = useState(false);
   const { colorMode } = useColorMode();
   const initialRef = useRef(null);
 
@@ -186,6 +189,13 @@ function Sidebar({
           icon={<AddIcon />}
           variant="ghost"
           onClick={onOpen}
+        />
+        <IconButton
+          aria-label="add-git-collection-button"
+          title="New collection from git"
+          icon={<VscSourceControl />}
+          variant="ghost"
+          onClick={() => setIsGitOpen(true)}
         />
         <IconButton
           aria-label="collapse-all-collection"
@@ -307,6 +317,14 @@ function Sidebar({
           </TabPanels>
         </Tabs>
       </BasicModal>
+      {isGitOpen && (
+        <GitModal
+          isOpen
+          onClose={() => setIsGitOpen(false)}
+          dispatchCollections={dispatchCollections}
+          defaultGroups={user?.data?.groups}
+        />
+      )}
     </Box>
   );
 }

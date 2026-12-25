@@ -40,6 +40,7 @@ import { errorToast, successToast } from '../../utils';
 import { cn } from '../../utils';
 import { parseCurlCommand } from '../../utils/curl';
 import { DragTypes } from '../../utils/dnd';
+import { READ_ONLY_MESSAGE } from '../../utils/git';
 import BasicModal from '../basicModal';
 import styles from './CollectionView.module.css';
 import MoveableHeader from './MoveableHeader';
@@ -94,8 +95,14 @@ function CollectionView({
 
   const toast = useToast();
 
+  const isFromGit = !!collection.git;
+
   const moveRequest = useCallback(
     async (id: number, newRank: number, newCollectionId: number) => {
+      if (isFromGit) {
+        errorToast(READ_ONLY_MESSAGE, toast, 5000);
+        return;
+      }
       try {
         dispatchCollections({
           type: CollectionsActionType.MOVE_REQUEST,
@@ -111,11 +118,15 @@ function CollectionView({
         errorToast('Could not move request.', toast);
       }
     },
-    [dispatchCollections, toast],
+    [dispatchCollections, isFromGit, toast],
   );
 
   const moveScript = useCallback(
     async (id: number, newRank: number, newCollectionId: number) => {
+      if (isFromGit) {
+        errorToast(READ_ONLY_MESSAGE, toast, 5000);
+        return;
+      }
       try {
         dispatchCollections({
           type: CollectionsActionType.MOVE_SCRIPT,
@@ -131,7 +142,7 @@ function CollectionView({
         errorToast('Could not move script.', toast);
       }
     },
-    [dispatchCollections, toast],
+    [dispatchCollections, isFromGit, toast],
   );
 
   const renderRequest = useCallback(

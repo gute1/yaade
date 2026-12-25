@@ -121,7 +121,8 @@ function patchData(
       ...state.data,
       ...data,
     },
-    isChanged: true,
+    // changes to an item from git cannot be saved, so do not offer to
+    isChanged: !state.data.gitPath,
   } as CurrentRestRequest | CurrentWebsocketRequest;
 }
 

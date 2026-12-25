@@ -182,30 +182,34 @@ const CollectionScript: FunctionComponent<CollectionScriptProps> = ({
                   display: isOpen ? '' : 'none',
                 }}
               >
-                <MenuItem
-                  icon={<EditIcon />}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setState({ ...state, currentModal: 'rename', name: script.name });
-                    onOpen();
-                  }}
-                >
-                  Rename
-                </MenuItem>
-                <MenuItem
-                  icon={<CopyIcon />}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setState({
-                      ...state,
-                      currentModal: 'duplicate',
-                      name: `${script.name} (copy)`,
-                    });
-                    onOpen();
-                  }}
-                >
-                  Duplicate
-                </MenuItem>
+                {!script.isFromGit && (
+                  <MenuItem
+                    icon={<EditIcon />}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setState({ ...state, currentModal: 'rename', name: script.name });
+                      onOpen();
+                    }}
+                  >
+                    Rename
+                  </MenuItem>
+                )}
+                {!script.isFromGit && (
+                  <MenuItem
+                    icon={<CopyIcon />}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setState({
+                        ...state,
+                        currentModal: 'duplicate',
+                        name: `${script.name} (copy)`,
+                      });
+                      onOpen();
+                    }}
+                  >
+                    Duplicate
+                  </MenuItem>
+                )}
                 <MenuItem
                   icon={<CopyIcon />}
                   onClick={(e) => {
@@ -239,16 +243,18 @@ const CollectionScript: FunctionComponent<CollectionScriptProps> = ({
                 >
                   Copy ID
                 </MenuItem>
-                <MenuItem
-                  icon={<DeleteIcon />}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setState({ ...state, currentModal: 'delete' });
-                    onOpen();
-                  }}
-                >
-                  Delete
-                </MenuItem>
+                {!script.isFromGit && (
+                  <MenuItem
+                    icon={<DeleteIcon />}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setState({ ...state, currentModal: 'delete' });
+                      onOpen();
+                    }}
+                  >
+                    Delete
+                  </MenuItem>
+                )}
               </MenuList>
             </>
           )}

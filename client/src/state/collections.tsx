@@ -10,6 +10,7 @@ const defaultCollections: Collection[] = [];
 // otherwise react will not rerender the component.
 enum CollectionsActionType {
   SET = 'SET',
+  REFRESH = 'REFRESH',
   ADD_COLLECTION = 'ADD_COLLECTION',
   PATCH_COLLECTION_DATA = 'PATCH_COLLECTION_DATA',
   DELETE_COLLECTION = 'DELETE_COLLECTION',
@@ -31,6 +32,11 @@ enum CollectionsActionType {
 
 type SetCollectionsAction = {
   type: CollectionsActionType.SET;
+  collections: Collection[];
+};
+
+type RefreshCollectionsAction = {
+  type: CollectionsActionType.REFRESH;
   collections: Collection[];
 };
 
@@ -193,6 +199,15 @@ function mod(collections: Collection[], id: number, f: (c: Collection) => void) 
 
 function set(collections: Collection[]): Collection[] {
   return collections;
+}
+
+// like set, but the folders that are open stay open
+function refresh(state: Collection[], collections: Collection[]): Collection[] {
+  return collections.map((c) => ({
+    ...c,
+    open: findCollection(state, c.id)?.open ?? false,
+    children: refresh(state, c.children ?? []),
+  }));
 }
 
 function addCollection(state: Collection[], collection: Collection): Collection[] {
@@ -553,6 +568,7 @@ function deleteScript(state: Collection[], id: number): Collection[] {
 
 type CollectionsAction =
   | SetCollectionsAction
+  | RefreshCollectionsAction
   | AddCollectionAction
   | PatchUpdateCollectionDataAction
   | DeleteCollectionAction
@@ -577,6 +593,8 @@ function collectionsReducer(
   switch (action.type) {
     case CollectionsActionType.SET:
       return set(action.collections);
+    case CollectionsActionType.REFRESH:
+      return refresh(state, action.collections);
     case CollectionsActionType.ADD_COLLECTION:
       return addCollection(state, action.collection);
     case CollectionsActionType.PATCH_COLLECTION_DATA:

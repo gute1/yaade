@@ -28,6 +28,7 @@ import {
   successToast,
 } from '../../utils';
 import { getMergedEnvData, getMergedHeaders } from '../../utils/env';
+import { READ_ONLY_MESSAGE } from '../../utils/git';
 import interpolate from '../../utils/interpolate';
 import { executeRequestScript, executeResponseScript } from '../../utils/script';
 import { getSelectedEnv, getSelectedEnvs } from '../../utils/store';
@@ -138,6 +139,10 @@ function RequestSender({
   useKeyPress(handleSaveRequestClick, 's', true);
 
   async function handleSaveRequestClick(preventSuccessToast = false) {
+    if (currentRequest.data.gitPath) {
+      errorToast(READ_ONLY_MESSAGE, toast, 5000);
+      return;
+    }
     try {
       if (currentRequest.id === -1 && currentRequest.collectionId === -1) {
         onOpen();
@@ -519,7 +524,7 @@ function RequestSender({
   }
 
   async function saveOnSend(request: RestRequest) {
-    if (request.id === -1) return;
+    if (request.id === -1 || request.data.gitPath) return;
 
     let response = await api.updateRequest(request);
     if (response.status !== 200) {

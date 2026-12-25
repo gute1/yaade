@@ -168,6 +168,7 @@ function MoveableScript({
 
   const [{ isDragging }, drag] = useDrag({
     type: DragTypes.SCRIPT,
+    canDrag: !script.isFromGit,
     item: () => {
       return {
         id,
@@ -217,6 +218,7 @@ export default React.memo(MoveableScript, (prevProps, nextProps) => {
     prevProps.selected === nextProps.selected &&
     prevProps.script.id === nextProps.script.id &&
     prevProps.script.name === nextProps.script.name &&
+    prevProps.script.isFromGit === nextProps.script.isFromGit &&
     prevProps.script.collectionId === nextProps.script.collectionId &&
     prevProps.index === nextProps.index &&
     prevProps.deleteScript === nextProps.deleteScript &&

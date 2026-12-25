@@ -27,6 +27,14 @@ interface CollectionData {
   settings?: CollectionSettings;
   parentId?: number;
   auth?: AuthData;
+  git?: CollectionGitInfo;
+}
+
+// set when the collection is synced from a repository, and therefore read-only
+interface CollectionGitInfo {
+  sourceId: number;
+  path: string;
+  isRoot: boolean;
 }
 
 interface CollectionSettings {
@@ -55,6 +63,7 @@ interface SidebarCollection {
   scripts: SidebarScript[];
   children: SidebarCollection[];
   depth: number;
+  git?: CollectionGitInfo;
 }
 
 interface CurrentCollection {
@@ -65,6 +74,12 @@ interface CurrentCollection {
   isChanged: boolean;
 }
 
-export type { CollectionSettings, CurrentCollection, Environment, SidebarCollection };
+export type {
+  CollectionGitInfo,
+  CollectionSettings,
+  CurrentCollection,
+  Environment,
+  SidebarCollection,
+};
 
 export default Collection;

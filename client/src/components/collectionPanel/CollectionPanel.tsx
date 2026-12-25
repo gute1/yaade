@@ -29,10 +29,12 @@ import {
 } from '../../state/currentCollection';
 import { BASE_PATH, cn, errorToast, successToast } from '../../utils';
 import { getMergedEnvData } from '../../utils/env';
+import { gitCollectionFile, READ_ONLY_MESSAGE } from '../../utils/git';
 import { getSelectedEnv, getSelectedEnvs } from '../../utils/store';
 import { useKeyPress } from '../../utils/useKeyPress';
 import AuthTab from '../authTab';
 import Editor from '../editor';
+import { GitBanner } from '../git';
 import KVEditor from '../kvEditor';
 import styles from './CollectionPanel.module.css';
 import CollectionSettingsTab from './CollectionSettingsTab/CollectionSettingsTab';
@@ -82,7 +84,13 @@ export default function CollectionPanel({
     : undefined;
   const parentEnvNames = Object.keys(parentCollection?.data?.envs ?? {});
 
+  const git = currentCollection.data.git;
+
   const handleSaveCollection = async () => {
+    if (git) {
+      errorToast(READ_ONLY_MESSAGE, toast, 5000);
+      return;
+    }
     try {
       const response = await fetch(BASE_PATH + 'api/collection', {
         method: 'PUT',
@@ -184,6 +192,7 @@ export default function CollectionPanel({
           onClick={handleSaveCollection}
         />
       </div>
+      {git && <GitBanner file={gitCollectionFile(git)} />}
       <Tabs
         isLazy
         index={tabIndex}

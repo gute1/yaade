@@ -168,6 +168,7 @@ function MoveableRequest({
 
   const [{ isDragging }, drag] = useDrag({
     type: DragTypes.REQUEST,
+    canDrag: !request.isFromGit,
     item: () => {
       return {
         id,
@@ -218,6 +219,7 @@ export default React.memo(MoveableRequest, (prevProps, nextProps) => {
     prevProps.selected === nextProps.selected &&
     prevProps.request.id === nextProps.request.id &&
     prevProps.request.name === nextProps.request.name &&
+    prevProps.request.isFromGit === nextProps.request.isFromGit &&
     prevProps.request.collectionId === nextProps.request.collectionId &&
     prevProps.request.method === nextProps.request.method &&
     prevProps.index === nextProps.index &&

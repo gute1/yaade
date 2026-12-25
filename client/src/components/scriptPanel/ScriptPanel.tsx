@@ -56,8 +56,10 @@ import {
   successToast,
   validateCronExpression,
 } from '../../utils';
+import { READ_ONLY_MESSAGE } from '../../utils/git';
 import { useKeyPress } from '../../utils/useKeyPress';
 import OverviewTab from '../collectionPanel/OverviewTab';
+import { GitBanner } from '../git';
 import styles from './ScriptPanel.module.css';
 import ScriptTab from './ScriptTab';
 import SettingsTab from './SettingsTab';
@@ -145,6 +147,10 @@ function ScriptPanel({
 
   const saveScript = useCallback(
     async (script: CurrentScript) => {
+      if (script.data.gitPath) {
+        errorToast(READ_ONLY_MESSAGE, toast, 5000);
+        return;
+      }
       try {
         const response = await fetch(BASE_PATH + 'api/scripts', {
           method: 'PUT',
@@ -213,6 +219,9 @@ function ScriptPanel({
           onClick={handleSaveScript}
         />
       </div>
+      {currentScript.data.gitPath && (
+        <GitBanner file={`${currentScript.data.gitPath}.script.js`} />
+      )}
       <Tabs
         isLazy
         colorScheme="green"

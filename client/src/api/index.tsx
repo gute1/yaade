@@ -1,4 +1,5 @@
 import Collection, { CurrentCollection } from '../model/Collection';
+import { GitSourceInput } from '../model/GitSource';
 import {
   AuthData,
   RestRequest,
@@ -250,7 +251,46 @@ const deleteFile = (id: number): Promise<Response> =>
     method: 'DELETE',
   });
 
+const getCollections = (): Promise<Response> => fetch(BASE_PATH + 'api/collection');
+
+const getGitSource = (id: number): Promise<Response> =>
+  fetch(BASE_PATH + `api/git-sources/${id}`);
+
+const createGitSource = (source: GitSourceInput): Promise<Response> =>
+  fetch(BASE_PATH + 'api/git-sources', {
+    method: 'POST',
+    headers: DEFAULT_HEADERS,
+    body: JSON.stringify(source),
+  });
+
+const updateGitSource = (id: number, source: GitSourceInput): Promise<Response> =>
+  fetch(BASE_PATH + `api/git-sources/${id}`, {
+    method: 'PUT',
+    headers: DEFAULT_HEADERS,
+    body: JSON.stringify(source),
+  });
+
+const deleteGitSource = (id: number): Promise<Response> =>
+  fetch(BASE_PATH + `api/git-sources/${id}`, { method: 'DELETE' });
+
+const syncGitSource = (id: number): Promise<Response> =>
+  fetch(BASE_PATH + `api/git-sources/${id}/sync`, { method: 'POST' });
+
+const resetGitWebhookSecret = (id: number): Promise<Response> =>
+  fetch(BASE_PATH + `api/git-sources/${id}/webhook-secret`, { method: 'POST' });
+
+const collectionFilesUrl = (id: number): string =>
+  BASE_PATH + `api/collection/${id}/files`;
+
 export default {
+  getCollections,
+  getGitSource,
+  createGitSource,
+  updateGitSource,
+  deleteGitSource,
+  syncGitSource,
+  resetGitWebhookSecret,
+  collectionFilesUrl,
   exchangeOAuthToken,
   createCollection,
   duplicateCollection,

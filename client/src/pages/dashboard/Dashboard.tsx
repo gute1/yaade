@@ -78,6 +78,7 @@ function mapRequestToSidebarRequest(r: RestRequest | WebsocketRequest): SidebarR
     name: r.data.name ?? '',
     type: r.type,
     method: 'method' in r.data ? r.data.method : undefined,
+    isFromGit: !!r.data.gitPath,
   };
 }
 
@@ -86,6 +87,7 @@ function mapScriptToSidebarScript(s: Script): SidebarScript {
     id: s.id,
     collectionId: s.collectionId,
     name: s.data.name ?? '',
+    isFromGit: !!s.data.gitPath,
   };
 }
 
@@ -108,6 +110,7 @@ function mapCollectionToSidebarCollection(
       c.children?.map((col, i) => mapCollectionToSidebarCollection(col, i, depth + 1)) ??
       [],
     depth,
+    git: c.data.git,
   };
 }
 
@@ -936,6 +939,39 @@ function Dashboard() {
       errorToast('Could not refresh results', toast);
     }
   }, [currentScript, toast]);
+
+  // Shows the new version of the open item when a git sync, a connect or a disconnect
+  // changed it. Compared without results, so running something does not count.
+  const openItem = useRef<{ id: string; content: string }>();
+  useEffect(() => {
+    const request = currentRequest && findRequest(collections, currentRequest.id);
+    const script = currentScript && findScript(collections, currentScript.id);
+    const collection =
+      currentCollection && findCollection(collections, currentCollection.id);
+    const item = request ?? script ?? collection;
+    if (!item) {
+      openItem.current = undefined;
+      return;
+    }
+    const kind = request ? 'request' : script ? 'script' : 'collection';
+    const isolate = { results: undefined, lastRun: undefined, response: undefined };
+    const next = {
+      id: `${kind}-${item.id}`,
+      content: JSON.stringify({ ...item.data, ...isolate }),
+    };
+    const previous = openItem.current;
+    openItem.current = next;
+    if (previous?.id !== next.id || previous.content === next.content) return;
+    const wasOrIsGit = (content: string) => /"git(Path)?":/.test(content);
+    if (!wasOrIsGit(previous.content) && !wasOrIsGit(next.content)) return;
+    if (request) {
+      dispatchCurrentRequest({ type: CurrentRequestActionType.SET, request });
+    } else if (script) {
+      dispatchCurrentScript({ type: CurrentScriptActionType.SET, script });
+    } else if (collection) {
+      dispatchCurrentCollection({ type: CurrentCollectionActionType.SET, collection });
+    }
+  }, [collections, currentCollection, currentRequest, currentScript]);
 
   useEventListener('message', handlePongMessage);
 

@@ -53,9 +53,11 @@ import {
   cmThemeDark,
   cmThemeLight,
 } from '../../utils/codemirror/themes';
+import { READ_ONLY_MESSAGE } from '../../utils/git';
 import { useKeyPress } from '../../utils/useKeyPress';
 import BodyTextEditor from '../bodyEditor/BodyTextEditor';
 import OverviewTab from '../collectionPanel/OverviewTab';
+import { GitBanner } from '../git';
 import KVEditor from '../kvEditor';
 import styles from './WebsocketPanel.module.css';
 
@@ -85,6 +87,10 @@ function WebsocketPanel({
   const toast = useToast();
 
   async function handleSaveRequestClick(preventSuccessToast = false) {
+    if (currentRequest.data.gitPath) {
+      errorToast(READ_ONLY_MESSAGE, toast, 5000);
+      return;
+    }
     try {
       if (currentRequest.id === -1 && currentRequest.collectionId === -1) {
         return;
@@ -217,6 +223,9 @@ function WebsocketPanel({
         />
       </div>
 
+      {currentRequest.data.gitPath && (
+        <GitBanner file={`${currentRequest.data.gitPath}.request.json`} />
+      )}
       <Tabs
         isLazy
         colorScheme="green"
