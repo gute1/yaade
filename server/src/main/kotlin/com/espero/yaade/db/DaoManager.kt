@@ -19,6 +19,7 @@ class DaoManager {
     lateinit var fileDao: FileDao
     lateinit var jobScriptDao: JobScriptDao
     lateinit var accessTokenDao: AccessTokenDao
+    lateinit var gitSourceDao: GitSourceDao
 
     fun init(jdbcUrl: String, jdbcUsr: String, jdbcPwd: String) {
         val hikariConfig = HikariConfig()
@@ -36,6 +37,7 @@ class DaoManager {
         fileDao = FileDao(connectionSource)
         jobScriptDao = JobScriptDao(connectionSource)
         accessTokenDao = AccessTokenDao(connectionSource)
+        gitSourceDao = GitSourceDao(connectionSource)
     }
 
     fun close() {

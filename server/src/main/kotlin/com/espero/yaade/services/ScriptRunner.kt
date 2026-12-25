@@ -3,6 +3,7 @@ package com.espero.yaade.services
 import com.espero.yaade.SCRIPT_RUNNER_TIMEOUT
 import com.espero.yaade.db.DaoManager
 import com.espero.yaade.model.db.CollectionDb
+import com.espero.yaade.services.git.findRequestByGitPath
 import io.vertx.core.Future
 import io.vertx.core.Promise
 import io.vertx.core.eventbus.EventBus
@@ -254,7 +255,7 @@ class ScriptRunner(private val daoManager: DaoManager) : CoroutineVerticle() {
         additionalEnvData: Map<String, String>
     ): Value {
         val globalBindings: Value = context.getBindings("js")
-        globalBindings.putMember("__exec", Exec(vertx.eventBus(), ownerGroups, this))
+        globalBindings.putMember("__exec", Exec(vertx.eventBus(), ownerGroups, this, collection.id))
         globalBindings.putMember(
             "env",
             Environment(
@@ -380,8 +381,19 @@ class ScriptRunner(private val daoManager: DaoManager) : CoroutineVerticle() {
     class Exec(
         private val eventBus: EventBus,
         private val ownerGroups: Set<String>,
-        private val scriptRunner: ScriptRunner
+        private val scriptRunner: ScriptRunner,
+        private val collectionId: Long
     ) {
+
+        @Export
+        fun execByPath(path: String, envName: String?): FutureWrapper {
+            val requestId = try {
+                scriptRunner.daoManager.findRequestByGitPath(collectionId, path)
+            } catch (e: Exception) {
+                return FutureWrapper(Future.failedFuture(e))
+            }
+            return exec(requestId, envName)
+        }
 
         @Export
         fun exec(

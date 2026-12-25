@@ -7,6 +7,9 @@ import com.espero.yaade.SCRIPT_RUNNER_TIMEOUT
 import com.espero.yaade.db.DaoManager
 import com.espero.yaade.model.db.JobScriptDb
 import com.espero.yaade.server.errors.ServerError
+import com.espero.yaade.services.RunGate
+import com.espero.yaade.services.git.assertCollectionEditable
+import com.espero.yaade.services.git.withoutGitMarkers
 import io.netty.handler.codec.http.HttpResponseStatus
 import io.vertx.core.Vertx
 import io.vertx.core.eventbus.DeliveryOptions
@@ -18,6 +21,7 @@ import io.vertx.kotlin.coroutines.coAwait
 class ScriptRoute(
     private val daoManager: DaoManager,
     private val vertx: Vertx,
+    private val runGate: RunGate,
 ) {
 
     private val cronParser =
@@ -49,7 +53,8 @@ class ScriptRoute(
             HttpResponseStatus.BAD_REQUEST.code(),
             "Data is required"
         )
-        val script = JobScriptDb(collectionId, ownerId, data)
+        daoManager.assertCollectionEditable(collectionId)
+        val script = JobScriptDb(collectionId, ownerId, data.withoutGitMarkers())
         daoManager.jobScriptDao.create(script)
         vertx.eventBus().send("cronjob.add", script.toJson())
         ctx.end(script.toJson().encode())
@@ -60,6 +65,7 @@ class ScriptRoute(
         val collectionId = body.getLong("collectionId")
             ?: throw ServerError(HttpResponseStatus.BAD_REQUEST.code(), "No collectionId provided")
         assertUserCanReadCollection(ctx, collectionId)
+        daoManager.assertCollectionEditable(collectionId)
         val cronExpression = body.getJsonObject("data", JsonObject()).getString("cronExpression")
         if (cronExpression != null && cronExpression != "") {
             try {
@@ -73,6 +79,8 @@ class ScriptRoute(
         }
         val oldScript = daoManager.jobScriptDao.getById(body.getLong("id"))
             ?: throw ServerError(HttpResponseStatus.NOT_FOUND.code(), "Script does not exist")
+        daoManager.assertCollectionEditable(oldScript.collectionId)
+        body.getJsonObject("data")?.withoutGitMarkers()
         val newScript = JobScriptDb.fromUpdateRequest(body, oldScript.ownerId)
         daoManager.jobScriptDao.update(newScript)
         vertx.eventBus().send("cronjob.add", newScript.toJson())
@@ -83,6 +91,7 @@ class ScriptRoute(
         val id = ctx.pathParam("id").toLong()
         val script = daoManager.jobScriptDao.getById(id)
             ?: throw ServerError(HttpResponseStatus.NOT_FOUND.code(), "Script does not exist")
+        daoManager.assertCollectionEditable(script.collectionId)
         daoManager.jobScriptDao.delete(script.id)
         vertx.eventBus().send("cronjob.remove", script.id)
         ctx.end()
@@ -143,7 +152,11 @@ class ScriptRoute(
         ctx.end(result.encode())
     }
 
-    suspend fun tokenRunScript(ctx: RoutingContext) {
+    suspend fun tokenRunScript(ctx: RoutingContext) = runGate.run { doTokenRunScript(ctx) }
+
+    suspend fun runScript(ctx: RoutingContext) = runGate.run { doRunScript(ctx) }
+
+    private suspend fun doTokenRunScript(ctx: RoutingContext) {
         val id = ctx.pathParam("id").toLong()
         val envName = ctx.queryParam("env").firstOrNull()
         val jobScript = daoManager.jobScriptDao.getById(id)
@@ -187,7 +200,7 @@ class ScriptRoute(
         ctx.end(result.encodePrettily())
     }
 
-    suspend fun runScript(ctx: RoutingContext) {
+    private suspend fun doRunScript(ctx: RoutingContext) {
         val jsonScript = ctx.body().asJsonObject().getJsonObject("script") ?: throw ServerError(
             HttpResponseStatus.BAD_REQUEST.code(),
             "No script provided"
@@ -282,9 +295,11 @@ class ScriptRoute(
         val script = daoManager.jobScriptDao.getById(id)
             ?: throw RuntimeException("Job Script not found")
         assertUserCanReadCollection(ctx, script.collectionId)
+        daoManager.assertCollectionEditable(script.collectionId)
 
         if (newCollectionId != null) {
             assertUserCanReadCollection(ctx, newCollectionId)
+            daoManager.assertCollectionEditable(newCollectionId)
         }
 
         val oldCollectionId = script.collectionId

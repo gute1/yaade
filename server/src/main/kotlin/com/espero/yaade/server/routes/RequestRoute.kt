@@ -3,6 +3,8 @@ package com.espero.yaade.server.routes
 import com.espero.yaade.db.DaoManager
 import com.espero.yaade.model.db.RequestDb
 import com.espero.yaade.server.errors.ServerError
+import com.espero.yaade.services.git.assertCollectionEditable
+import com.espero.yaade.services.git.withoutGitMarkers
 import io.netty.handler.codec.http.HttpResponseStatus
 import io.vertx.core.json.JsonObject
 import io.vertx.ext.web.RoutingContext
@@ -15,9 +17,10 @@ class RequestRoute(private val daoManager: DaoManager) {
         val collectionId = body.getLong("collectionId")
             ?: throw ServerError(HttpResponseStatus.BAD_REQUEST.code(), "No collectionId provided")
         assertUserCanReadCollection(ctx, collectionId)
+        daoManager.assertCollectionEditable(collectionId)
         val type = body.getString("type")
             ?: throw ServerError(HttpResponseStatus.BAD_REQUEST.code(), "No type provided")
-        val newRequest = RequestDb(collectionId, type, body.getJsonObject("data"))
+        val newRequest = RequestDb(collectionId, type, body.getJsonObject("data").withoutGitMarkers())
 
         daoManager.requestDao.create(newRequest)
 
@@ -29,7 +32,13 @@ class RequestRoute(private val daoManager: DaoManager) {
         val collectionId = body.getLong("collectionId")
             ?: throw ServerError(HttpResponseStatus.BAD_REQUEST.code(), "No collectionId provided")
         assertUserCanReadCollection(ctx, collectionId)
-        val newRequest = RequestDb.fromUpdateRequest(ctx.body().asJsonObject())
+        daoManager.assertCollectionEditable(collectionId)
+        val newRequest = RequestDb.fromUpdateRequest(body)
+        // NOTE: the client names the collection, so also check where the request really is
+        daoManager.assertCollectionEditable(
+            daoManager.requestDao.getById(newRequest.id)?.collectionId
+        )
+        newRequest.setData(newRequest.jsonData().withoutGitMarkers())
         daoManager.requestDao.update(newRequest)
         ctx.end().coAwait()
     }
@@ -41,9 +50,11 @@ class RequestRoute(private val daoManager: DaoManager) {
         val request = daoManager.requestDao.getById(id)
             ?: throw RuntimeException("Request not found")
         assertUserCanReadCollection(ctx, request.collectionId)
+        daoManager.assertCollectionEditable(request.collectionId)
 
         if (newCollectionId != null) {
             assertUserCanReadCollection(ctx, newCollectionId)
+            daoManager.assertCollectionEditable(newCollectionId)
         }
 
         val oldCollectionId = request.collectionId
@@ -84,6 +95,7 @@ class RequestRoute(private val daoManager: DaoManager) {
             daoManager.requestDao.getById(id) ?: throw RuntimeException("Request not found")
         val collectionId = request.collectionId
         assertUserCanReadCollection(ctx, collectionId)
+        daoManager.assertCollectionEditable(collectionId)
 
         val requests = daoManager.requestDao
             .getAllInCollection(collectionId)

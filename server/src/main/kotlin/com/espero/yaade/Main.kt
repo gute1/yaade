@@ -4,6 +4,7 @@ import com.espero.yaade.init.createDaoManager
 import com.espero.yaade.server.Server
 import com.espero.yaade.server.utils.configureDatabindCodec
 import com.espero.yaade.services.CronScriptRunner
+import com.espero.yaade.services.RunGate
 import com.espero.yaade.services.ScriptRunner
 import io.vertx.core.DeploymentOptions
 import io.vertx.core.ThreadingModel
@@ -29,9 +30,10 @@ fun main() {
     val daoManager = createDaoManager(JDBC_URL, JDBC_USR, JDBC_PWD)
 
     val vertx = Vertx.vertx()
-    vertx.deployVerticle(Server(PORT, daoManager))
+    val runGate = RunGate()
+    vertx.deployVerticle(Server(PORT, daoManager, runGate))
     vertx.deployVerticle(
-        CronScriptRunner(daoManager),
+        CronScriptRunner(daoManager, runGate),
         DeploymentOptions().setThreadingModel(ThreadingModel.WORKER)
     )
     vertx.deployVerticle(ScriptRunner(daoManager))

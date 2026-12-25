@@ -860,6 +860,167 @@ paths:
       responses:
         '200':
           description: Success
+  /api/git-sources:
+    post:
+      tags:
+        - Git
+      summary: Connect a repository folder to a collection
+      operationId: createGitSource
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - url
+                - branch
+              properties:
+                url:
+                  type: string
+                branch:
+                  type: string
+                path:
+                  type: string
+                username:
+                  type: string
+                token:
+                  type: string
+                groups:
+                  type: array
+                  items:
+                    type: string
+                collectionId:
+                  type: integer
+                parentId:
+                  type: integer
+      responses:
+        '200':
+          description: Success
+  /api/git-sources/{id}:
+    get:
+      tags:
+        - Git
+      summary: Get a git connection and the state of its last sync
+      operationId: getGitSource
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Success
+    put:
+      tags:
+        - Git
+      summary: Change a git connection and sync it
+      operationId: updateGitSource
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url:
+                  type: string
+                branch:
+                  type: string
+                path:
+                  type: string
+                username:
+                  type: string
+                token:
+                  type: string
+                groups:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Success
+    delete:
+      tags:
+        - Git
+      summary: Disconnect from git and keep the collection as a regular one
+      operationId: deleteGitSource
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Success
+  /api/git-sources/{id}/sync:
+    post:
+      tags:
+        - Git
+      summary: Sync a collection from its repository now
+      operationId: syncGitSource
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Success
+  /api/git-sources/{id}/webhook-secret:
+    post:
+      tags:
+        - Git
+      summary: Create a new webhook secret and invalidate the old one
+      operationId: resetGitWebhookSecret
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Success
+  /api/git-sources/{id}/webhook:
+    post:
+      tags:
+        - Git
+      summary: Sync after a push. Authenticated by the X-Gitlab-Token header
+      operationId: gitWebhook
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Success
+  /api/collection/{id}/files:
+    get:
+      tags:
+        - Git
+      summary: Download a collection as files for a repository
+      operationId: exportCollectionFiles
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Success
   /api/accessTokens:
     get:
       tags:

@@ -65,6 +65,12 @@ public class Environment {
         if (additionalEnvData.containsKey(key)) {
             additionalEnvData.put(key, value);
         }
+        // NOTE: the collection may have changed since the script started (edited, or
+        // synced from git), so only this variable is written on top of the latest state
+        var latest = daoManager.getCollectionDao().getById(collection.getId());
+        if (latest != null) {
+            collection = latest;
+        }
         collection.setEnvVar(name, key, value);
         daoManager.getCollectionDao().update(collection);
     }

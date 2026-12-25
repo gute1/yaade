@@ -7,6 +7,11 @@ import com.espero.yaade.model.db.RequestDb
 import com.espero.yaade.server.errors.ServerError
 import com.espero.yaade.services.OpenApiService
 import com.espero.yaade.services.PostmanParser
+import com.espero.yaade.services.git.assertCollectionEditable
+import com.espero.yaade.services.git.assertEditable
+import com.espero.yaade.services.git.isFromGit
+import com.espero.yaade.services.git.isGitRoot
+import com.espero.yaade.services.git.withoutGitMarkers
 import com.j256.ormlite.misc.TransactionManager
 import io.netty.handler.codec.http.HttpResponseStatus
 import io.swagger.v3.parser.OpenAPIV3Parser
@@ -92,7 +97,7 @@ class CollectionRoute(private val daoManager: DaoManager, private val vertx: Ver
     }
 
     suspend fun postCollection(ctx: RoutingContext) {
-        val data = ctx.body().asJsonObject()
+        val data = ctx.body().asJsonObject().withoutGitMarkers()
         val userId = ctx.user().principal().getLong("id")
         val newCollection = CollectionDb(data, userId)
 
@@ -101,6 +106,7 @@ class CollectionRoute(private val daoManager: DaoManager, private val vertx: Ver
             val parent = daoManager.collectionDao.getById(parentId)
                 ?: throw RuntimeException("parent collection not found")
             assertUserCanReadCollection(ctx, parent)
+            assertEditable(parent)
         }
 
         daoManager.collectionDao.create(newCollection)
@@ -144,6 +150,13 @@ class CollectionRoute(private val daoManager: DaoManager, private val vertx: Ver
             parentIds = childCollections.map { it.id }
         }
 
+        // the copy of a subcollection stays at the top, next to the git collection
+        // it came from, and is a regular collection
+        if (collection.isFromGit() && !collection.isGitRoot()) {
+            collection.patchData(JsonObject().put("parentId", null))
+        }
+        collectionsToDuplicate.forEach { it.setData(it.jsonData().withoutGitMarkers()) }
+
         val requests = mutableListOf<RequestDb>()
         val scripts = mutableListOf<JobScriptDb>()
         for (c in collectionsToDuplicate) {
@@ -178,11 +191,13 @@ class CollectionRoute(private val daoManager: DaoManager, private val vertx: Ver
                 val rs = requests.filter { r -> r.collectionId == oldId }
                 rs.forEach { r ->
                     r.collectionId = it.id
+                    r.setData(r.jsonData().withoutGitMarkers())
                     daoManager.requestDao.create(r)
                 }
                 scripts.filter { s -> s.collectionId == oldId }
                     .forEach { s ->
                         s.collectionId = it.id
+                        s.setJsonData(s.jsonData().withoutGitMarkers())
                         daoManager.jobScriptDao.create(s)
                     }
             }
@@ -205,6 +220,9 @@ class CollectionRoute(private val daoManager: DaoManager, private val vertx: Ver
             ?: throw RuntimeException("Collection not found")
         assertUserCanReadCollection(ctx, collection)
 
+        assertEditable(collection)
+
+        body.getJsonObject("data")?.withoutGitMarkers()
         val newCollection = CollectionDb.fromUpdateRequest(body)
         daoManager.collectionDao.updateWithoutSecrets(newCollection)
         ctx.end()
@@ -218,10 +236,13 @@ class CollectionRoute(private val daoManager: DaoManager, private val vertx: Ver
             ?: throw RuntimeException("Collection not found")
         assertUserCanReadCollection(ctx, collection)
 
+        if (!collection.isGitRoot()) assertEditable(collection)
+
         if (newParentId != null) {
             val newParent = daoManager.collectionDao.getById(newParentId)
                 ?: throw RuntimeException("Parent collection not found")
             assertUserCanReadCollection(ctx, newParent)
+            assertEditable(newParent)
         }
 
         val oldParentId = collection.jsonData().getLong("parentId")
@@ -267,6 +288,7 @@ class CollectionRoute(private val daoManager: DaoManager, private val vertx: Ver
         val collection = daoManager.collectionDao.getById(id)
             ?: throw RuntimeException("Collection not found")
         assertUserCanReadCollection(ctx, collection)
+        if (!collection.isGitRoot()) assertEditable(collection)
 
         val collections = daoManager
             .collectionDao.getAll()
@@ -301,6 +323,13 @@ class CollectionRoute(private val daoManager: DaoManager, private val vertx: Ver
             deleteCollectionAndChildren(child as JsonObject)
         }
         val id = collection.getLong("id")
+        // NOTE: otherwise the schedules of deleted scripts keep firing until a restart
+        daoManager.jobScriptDao.getAllInCollection(id).forEach {
+            vertx.eventBus().send("cronjob.remove", it.id)
+        }
+        daoManager.gitSourceDao.getByCollectionId(id)?.let {
+            daoManager.gitSourceDao.delete(it.id)
+        }
         daoManager.collectionDao.delete(id)
         daoManager.requestDao.deleteAllInCollection(id)
         daoManager.jobScriptDao.deleteAllInCollection(id)
@@ -310,6 +339,7 @@ class CollectionRoute(private val daoManager: DaoManager, private val vertx: Ver
         val basePath = ctx.queryParam("basePath").elementAtOrNull(0) ?: ""
         val groups = ctx.queryParam("groups").elementAtOrNull(0) ?: ""
         val parentId = ctx.queryParam("parentId").elementAtOrNull(0)?.toLongOrNull()
+        daoManager.assertCollectionEditable(parentId)
         val userId = ctx.user().principal().getLong("id")
         val f = ctx.fileUploads().iterator().next()
         val openApi = OpenAPIV3Parser().read(f.uploadedFileName())
@@ -342,6 +372,7 @@ class CollectionRoute(private val daoManager: DaoManager, private val vertx: Ver
     suspend fun importPostmanCollection(ctx: RoutingContext) {
         val groups = ctx.queryParam("groups").elementAtOrNull(0) ?: ""
         val parentId = ctx.queryParam("parentId").elementAtOrNull(0)?.toLongOrNull()
+        daoManager.assertCollectionEditable(parentId)
         val userId = ctx.user().principal().getLong("id")
         val f = ctx.fileUploads().iterator().next()
 
@@ -370,6 +401,7 @@ class CollectionRoute(private val daoManager: DaoManager, private val vertx: Ver
             )
 
         assertUserCanReadCollection(ctx, collection)
+        assertEditable(collection)
 
         try {
             val name = ctx.pathParam("env")
@@ -391,6 +423,7 @@ class CollectionRoute(private val daoManager: DaoManager, private val vertx: Ver
             )
 
         assertUserCanReadCollection(ctx, collection)
+        assertEditable(collection)
 
         val env = ctx.body().asJsonObject()
         val name = ctx.pathParam("env")
@@ -408,6 +441,7 @@ class CollectionRoute(private val daoManager: DaoManager, private val vertx: Ver
             )
 
         assertUserCanReadCollection(ctx, collection)
+        assertEditable(collection)
 
         val name = ctx.pathParam("env")
         collection.deleteEnv(name)
@@ -432,6 +466,11 @@ class CollectionRoute(private val daoManager: DaoManager, private val vertx: Ver
                 "No value for secret provided"
             )
 
+        // secrets are the one thing that is set here for a collection from git, but
+        // its environments are defined by the files
+        if (collection.isFromGit() && collection.getEnv(envName) == null) {
+            assertEditable(collection)
+        }
         collection.setSecret(envName, key, value)
         daoManager.collectionDao.update(collection)
         ctx.end()

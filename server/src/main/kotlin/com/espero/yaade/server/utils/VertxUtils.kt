@@ -31,6 +31,26 @@ fun Operation.coroutineHandler(
     }
 }
 
+/**
+ * The suspending counterpart of [coroutineHandler], for routes that must stay
+ * reachable without a session. The Handler<RoutingContext> overload above cannot
+ * take a suspend function, and every authorized variant requires a logged-in user.
+ */
+fun Operation.publicCoroutineHandler(
+    coroutineVerticle: CoroutineVerticle,
+    handler: suspend (ctx: RoutingContext) -> Unit
+) {
+    this.handler { ctx ->
+        coroutineVerticle.launch {
+            try {
+                handler(ctx)
+            } catch (t: Throwable) {
+                ctx.fail(t)
+            }
+        }
+    }
+}
+
 fun isUserAdmin(user: User): Boolean {
     try {
         return user.principal().getJsonObject("data").getJsonArray("groups").contains("admin")

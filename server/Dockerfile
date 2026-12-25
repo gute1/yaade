@@ -1,4 +1,6 @@
 FROM amazoncorretto:17
+# git reads collections that live in repositories (docs/docs/git-collections.md)
+RUN yum install -y git-core && yum clean all
 RUN mkdir /app
 
 EXPOSE 9339

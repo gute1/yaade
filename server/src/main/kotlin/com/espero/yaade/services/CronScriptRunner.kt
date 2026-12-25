@@ -18,7 +18,10 @@ import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.jvm.optionals.getOrElse
 
-class CronScriptRunner(private val daoManager: DaoManager) : CoroutineVerticle() {
+class CronScriptRunner(
+    private val daoManager: DaoManager,
+    private val runGate: RunGate
+) : CoroutineVerticle() {
 
     private var stopped = false
     private val cronParser =
@@ -78,6 +81,21 @@ class CronScriptRunner(private val daoManager: DaoManager) : CoroutineVerticle()
             return
         }
 
+        // NOTE: set before waiting for the gate, the main loop comes back every 100 ms
+        val id = cronScript.getLong("id")
+        runningScripts[id] = true
+        try {
+            runGate.run {
+                // a sync may have changed or removed the script while we waited
+                val latest = daoManager.jobScriptDao.getById(id)?.toJson()
+                if (latest != null) executeCronScript(latest) else cronScripts.remove(id)
+            }
+        } finally {
+            runningScripts[id] = false
+        }
+    }
+
+    private suspend fun executeCronScript(cronScript: JsonObject) {
         val script = cronScript.getJsonObject("data").getString("script")
         val collectionId = cronScript.getLong("collectionId")
         val envName = cronScript.getJsonObject("data").getString("selectedEnvName") ?: ""
@@ -86,7 +104,6 @@ class CronScriptRunner(private val daoManager: DaoManager) : CoroutineVerticle()
         val ownerGroups = JsonArray(owner.groups().toList())
         var res: JsonObject? = null
         try {
-            runningScripts[cronScript.getLong("id")] = true
             val msg = JsonObject()
                 .put("script", script)
                 .put("collectionId", collectionId)
@@ -124,8 +141,6 @@ class CronScriptRunner(private val daoManager: DaoManager) : CoroutineVerticle()
                 cronScripts[newScript.id] = newScript.toJson()
             } catch (e: Throwable) {
                 e.printStackTrace()
-            } finally {
-                runningScripts[cronScript.getLong("id")] = false
             }
         }
     }

@@ -30,7 +30,11 @@ function log(...messages) {
 
 async function exec(requestId, envName) {
     return new Promise((resolve, reject) => {
-        __exec.exec(requestId, envName).onComplete((result, error) => {
+        // a string is the path of a request file, for collections that come from git
+        const future = typeof requestId === 'string'
+            ? __exec.execByPath(requestId, envName)
+            : __exec.exec(requestId, envName);
+        future.onComplete((result, error) => {
               if (error) {
                   reject(error);
               } else {

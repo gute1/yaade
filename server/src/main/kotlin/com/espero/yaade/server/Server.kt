@@ -12,6 +12,9 @@ import com.espero.yaade.server.errors.handleFailure
 import com.espero.yaade.server.routes.*
 import com.espero.yaade.server.utils.*
 import com.espero.yaade.services.RequestSender
+import com.espero.yaade.services.RunGate
+import com.espero.yaade.services.git.GitClient
+import com.espero.yaade.services.git.GitSyncService
 import io.vertx.core.http.HttpMethod
 import io.vertx.core.http.HttpServer
 import io.vertx.core.http.HttpServerOptions
@@ -25,10 +28,25 @@ import io.vertx.ext.web.sstore.SessionStore
 import io.vertx.kotlin.coroutines.CoroutineVerticle
 import io.vertx.kotlin.coroutines.coAwait
 
-class Server(private val port: Int, private val daoManager: DaoManager) : CoroutineVerticle() {
+class Server(
+    private val port: Int,
+    private val daoManager: DaoManager,
+    private val runGate: RunGate
+) : CoroutineVerticle() {
 
     private val log = LoggerFactory.getLogger(Server::class.java)
     private val sessionTimeout: Long = 6 * 60 * 60 * 1000L
+
+    // NOTE: outlives restartServer, because it holds the locks of running syncs
+    private val gitSyncService by lazy {
+        GitSyncService(
+            daoManager,
+            GitClient(),
+            runGate,
+            { vertx.eventBus().send("cronjob.add", it.toJson()) },
+            { vertx.eventBus().send("cronjob.remove", it) }
+        )
+    }
 
     var server: HttpServer? = null
     var sessionStore: SessionStore? = null
@@ -56,9 +74,10 @@ class Server(private val port: Int, private val daoManager: DaoManager) : Corout
             val invokeRoute = InvokeRoute(daoManager, requestSender)
             val certificateRoute = CertificateRoute(daoManager, vertx)
             val fileRoute = FileRoute(daoManager)
-            val scriptRoute = ScriptRoute(daoManager, vertx)
+            val scriptRoute = ScriptRoute(daoManager, vertx, runGate)
             val accessTokenRoute = AccessTokenRoute(daoManager)
             val websocketRoute = WebsocketRoute(vertx, daoManager)
+            val gitSourceRoute = GitSourceRoute(daoManager, vertx, gitSyncService)
 
             val routerBuilder = RouterBuilder.create(vertx, "openapi.yaml").coAwait()
 
@@ -114,6 +133,24 @@ class Server(private val port: Int, private val daoManager: DaoManager) : Corout
                 .userCoroutineHandler(this, collectionRoute::importOpenApiCollection)
             routerBuilder.operation("importPostman")
                 .userCoroutineHandler(this, collectionRoute::importPostmanCollection)
+
+            routerBuilder.operation("exportCollectionFiles")
+                .userCoroutineHandler(this, gitSourceRoute::exportFiles)
+            routerBuilder.operation("createGitSource")
+                .userCoroutineHandler(this, gitSourceRoute::create)
+            routerBuilder.operation("getGitSource")
+                .userCoroutineHandler(this, gitSourceRoute::get)
+            routerBuilder.operation("updateGitSource")
+                .userCoroutineHandler(this, gitSourceRoute::update)
+            routerBuilder.operation("deleteGitSource")
+                .userCoroutineHandler(this, gitSourceRoute::disconnect)
+            routerBuilder.operation("syncGitSource")
+                .userCoroutineHandler(this, gitSourceRoute::sync)
+            routerBuilder.operation("resetGitWebhookSecret")
+                .userCoroutineHandler(this, gitSourceRoute::resetWebhookSecret)
+            // NOTE: no session, the git server authenticates with the webhook secret
+            routerBuilder.operation("gitWebhook")
+                .publicCoroutineHandler(this, gitSourceRoute::webhook)
 
             routerBuilder.operation("createEnv")
                 .userCoroutineHandler(this, collectionRoute::createEnv)
