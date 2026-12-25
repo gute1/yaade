@@ -15,6 +15,7 @@ export default {
         text: "Configuration",
         items: [
           { text: "Collections & Requests", link: "/collections-requests" },
+          { text: "Collections from Git", link: "/git-collections" },
           { text: "Users & Groups", link: "/users-groups" },
           { text: "Environments", link: "/environments" },
           { text: "Authentication", link: "/authentication" },
